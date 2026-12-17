@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cardio — rueda</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+
+    /* Escala de superficies. En modo oscuro la profundidad la da el TONO, no
+       la sombra: por eso el fondo baja y las superficies suben, para que las
+       tarjetas se despeguen en vez de quedar apoyadas en el mismo plano. */
+    --fondo: #0F1317;
+    --superficie: #181F26;
+    --superficie-2: #202933;
+    --superficie-3: #27323D;   /* todavía sin uso: entra en la fase 3 */
+    --borde: #232C35;
+    --borde-fuerte: #3A4654;
+
+    --texto: #E8EDF2;
+    --texto-medio: #8B98A5;
+    --texto-tenue: #6B7885;
+
+    --azul: #4A90D9;
+    --azul-claro: #7FB4E8;
+    --azul-fondo: #1E2C3A;
+    /* Era la banda de encabezado de las tablas de series. Esas tablas ya no
+       existen y el token quedo sin uso: se deja definido para no romper nada
+       si quedara alguna referencia suelta, pero no usarlo en nada nuevo. */
+    --azul-tabla: #2C4360;
+
+    --dorado: #D8A657;
+
+    --verde: #6FCF97;
+    --verde-fondo: #16301F;
+    --amarillo: #E0B354;
+    --amarillo-fondo: #33290F;
+    --rojo: #E88686;
+    --rojo-fondo: #3A1C1C;
+
+    --ciclo-fondo: #33202A;
+    --ciclo-borde: #6E3B4F;
+    --ciclo-texto: #F0A9C4;
+    --ciclo-chip: #5C3244;
+    --ciclo-fondo-2: #3F2836;  /* encabezado de una semana de ciclo */
+
+    --fuente: 'Inter', Arial, Helvetica, sans-serif;
+    /* Tres radios, no seis sueltos. Las píldoras usan --pildora, que es un
+       radio enorme: así son píldoras de verdad a cualquier alto. */
+    --r-chico: 9px;
+    --r-medio: 14px;
+    --r-grande: 18px;      /* todavía sin uso: entra en la fase 3 */
+    --pildora: 999px;
+    --radio: var(--r-medio);
+
+    /* Dos capas: una de contacto y una difusa. Una sombra de 1px sola no se
+       ve sobre fondo oscuro. */
+    --sombra: 0 1px 2px rgba(0,0,0,0.5), 0 8px 22px rgba(0,0,0,0.3);
+
+    /* La curva de todo el movimiento de la app. Las de fábrica son flojas. */
+    --curva: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--fuente);
+    background: var(--fondo);
+    color: var(--texto);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3 { margin: 0; font-family: var(--fuente); font-weight: 600; }
+
+  button, input, select, textarea { font-family: var(--fuente); }
+
+  /* ---------- estructura general ---------- */
+  .app-shell { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--superficie);
+    border-right: 1px solid var(--borde);
+    color: var(--texto);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+  }
+
+  .sidebar .marca {
+    padding: 0 20px 16px;
+    font-weight: 600;
+    font-size: 14px;
+    border-bottom: 1px solid var(--borde);
+    margin-bottom: 12px;
+  }
+
+  .sidebar .marca .subtitulo {
+    display: block;
+    font-weight: 400;
+    font-size: 12.5px;
+    color: var(--texto-medio);
+    margin-top: 2px;
+  }
+
+  .marca-fila { display: flex; align-items: center; gap: 10px; }
+  .marca-textos { min-width: 0; }
+
+  .sidebar-stats { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
+  .sidebar-stat { font-size: 11.5px; color: var(--texto-medio); font-weight: 400; }
+  .sidebar-stat strong { color: var(--dorado); font-size: 12.5px; font-weight: 600; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    cursor: pointer;
+    font-size: 13.5px;
+    color: var(--texto-medio);
+    border-left: 3px solid transparent;
+    user-select: none;
+  }
+
+  /* Íconos de contorno en SVG. Toman el color del texto con currentColor, así
+     que se aclaran solos cuando la pestaña está activa. Antes eran emojis, que
+     se pintan siempre del mismo color y rompían el monocromo. */
+  .nav-item .icono { width: 20px; height: 20px; flex-shrink: 0; display: block; }
+
+  .nav-item { transition: transform 0.16s var(--curva), background-color 0.16s ease, color 0.16s ease; }
+  .nav-item:active { transform: scale(0.96); }
+
+  .nav-item.activo {
+    background: var(--superficie-2);
+    border-left-color: var(--dorado);
+    color: var(--texto);
+    font-weight: 600;
+  }
+
+  .main-content {
+    flex: 1;
+    min-width: 0;
+    padding: 24px;
+    padding-bottom: 90px;
+  }
+
+  .panel { display: none; }
+  .panel.activo { display: block; }
+
+  .panel-header { margin-bottom: 18px; }
+  .panel-header h1 { font-size: 20px; letter-spacing: -0.01em; color: var(--texto); }
+  .panel-header p { margin: 4px 0 0; font-size: 12.5px; color: var(--texto-medio); }
+
+  /* ---------- cabecera de celular ---------- */
+  .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #2E3944;
+    color: #C9D6E2;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .avatar.avatar-grande { width: 46px; height: 46px; font-size: 19px; }
+
+  .topbar { display: none; }
+  .topbar-perfil { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .topbar-nombre {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--texto);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .racha-chip {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: var(--pildora);
+    background: #32271A;
+    border: 2px solid #D0A863;
+    color: #ECC480;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ---------- barra inferior (mobile) ---------- */
+  .tab-bar { display: none; }
+
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .main-content { padding: 16px; padding-top: 68px; padding-bottom: 84px; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 50;
+      padding: 9px 14px;
+      background: var(--superficie);
+      border-bottom: 1px solid var(--borde);
+    }
+
+    .tab-bar {
+      display: flex;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--superficie);
+      border-top: 1px solid var(--borde);
+      z-index: 50;
+    }
+    .tab-bar .nav-item {
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 4px 8px;
+      text-align: center;
+      border-left: none;
+      border-top: 3px solid transparent;
+      font-size: 11.5px;
+    }
+    .tab-bar .nav-item.activo {
+      border-top-color: var(--dorado);
+      border-left: none;
+      background: var(--superficie-2);
+    }
+    .tab-bar .nav-item .icono { width: 21px; height: 21px; }
+  }
+
+  /* ---------- tarjetas y componentes comunes ---------- */
+  .card {
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--sombra);
+  }
+
+  .card h2 { font-size: 14.5px; color: var(--texto); margin-bottom: 10px; }
+
+  select, input[type="number"], input[type="text"], textarea {
+    width: 100%;
+    font-size: 16px;
+    padding: 9px 10px;
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--r-chico);
+    background: var(--superficie-2);
+    color: var(--texto);
+    font-variant-numeric: tabular-nums;
+  }
+  select:focus, input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--azul);
+  }
+  ::placeholder { color: var(--texto-tenue); opacity: 1; }
+
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--texto-medio);
+    margin-bottom: 4px;
+  }
+
+  button {
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--r-chico);
+    padding: 11px 16px;
+    cursor: pointer;
+    transition: transform 0.16s var(--curva), background-color 0.16s ease;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled:active { transform: none; }
+
+  .btn-primario { background: var(--azul); color: #0F1723; width: 100%; }
+  .btn-primario:disabled { background: #33455A; color: var(--texto-tenue); cursor: default; }
+
+  .btn-secundario {
+    background: var(--superficie-3);
+    color: #C6D2DF;
+    border: 1px solid var(--borde-fuerte);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .btn-secundario:disabled { background: transparent; border-color: var(--borde); color: var(--texto-tenue); cursor: default; }
+
+  .btn-chico { padding: 6px 12px; font-size: 12.5px; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: var(--pildora);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  /* Fondo translúcido del mismo color más un aro por dentro, en vez de un
+     relleno plano. El aro va con inset box-shadow y no con border para que
+     no sume un píxel al alto de la pastilla. */
+  .badge.ok {
+    background: rgba(111, 207, 151, 0.12); color: var(--verde);
+    box-shadow: inset 0 0 0 1px rgba(111, 207, 151, 0.22);
+  }
+  .badge.pendiente {
+    background: rgba(224, 179, 84, 0.13); color: var(--amarillo);
+    box-shadow: inset 0 0 0 1px rgba(224, 179, 84, 0.26);
+  }
+  .badge.alerta {
+    background: rgba(232, 134, 134, 0.13); color: var(--rojo);
+    box-shadow: inset 0 0 0 1px rgba(232, 134, 134, 0.26);
+  }
+  .badge.ciclo { background: var(--ciclo-chip); color: var(--ciclo-texto); }
+
+  .mensaje { padding: 10px 12px; border-radius: var(--r-chico); font-size: 13.5px; margin-bottom: 10px; }
+  .mensaje.ok { background: var(--verde-fondo); color: var(--verde); }
+  .mensaje.error { background: var(--rojo-fondo); color: var(--rojo); }
+  .mensaje.info { background: var(--azul-fondo); color: var(--azul-claro); }
+
+  .vacio { color: var(--texto-medio); font-size: 13.5px; padding: 10px 0; }
+  .cargando { color: var(--texto-medio); font-size: 13.5px; }
+
+  .oculto { display: none !important; }
+
+  /* ---------- barra de progreso semanal ---------- */
+  .progreso-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .progreso-header .semana-actual { font-size: 15px; font-weight: 600; color: var(--texto); }
+  .progreso-header .dias-texto { font-size: 12.5px; color: var(--texto-medio); font-variant-numeric: tabular-nums; }
+
+  .semana-actual-row { display: flex; align-items: center; gap: 8px; }
+  .acciones-semana { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+  .progreso-barra-fondo {
+    background: var(--borde);
+    border-radius: var(--pildora);
+    height: 10px;
+    overflow: hidden;
+  }
+  /* Dorada y no azul. En esta app el azul es dónde estás y qué tocás (el filo
+     del día abierto, las acciones) y el dorado es lo que ganaste (la racha,
+     el cierre de sesión, la semana completa). Esta barra mide días
+     entrenados, así que le toca el dorado — y de paso deja de pelearse con
+     la tarjeta dorada que aparece justo abajo cuando cierra la semana.
+
+     Es el MISMO degradado que la barra del cartel de cierre de sesión: la
+     misma pieza repetida en los dos lugares. */
+  /* Arranca apagada y se enciende a medida que avanza la semana.
+
+     El truco es que el degradado está anclado al ANCHO DEL CARRIL, no al de
+     la barra: `--pct` lo pone el JS junto con el ancho, y como la barra mide
+     pct% del carril, multiplicar por 100/pct devuelve el carril entero. Así
+     con un día cargado solo se ve el extremo apagado del degradado, y recién
+     con la semana completa aparece el dorado pleno.
+
+     Si en cambio el degradado se dibujara sobre la barra, se vería completo
+     desde el primer día, solo que más corto: no se encendería nada. */
+  .progreso-barra-relleno {
+    /* El extremo apagado no puede ser invisible: medido contra el carril
+       vacío, #574829 daba 1.59:1 y con un solo día entrenado la barra no se
+       distinguía de estar vacía. #8A7238 es el tono más tenue que supera el
+       3:1 mínimo de un elemento gráfico. El dorado pleno da 8.41:1, así que
+       el recorrido de apagado a encendido se sigue notando igual. */
+    background-image: linear-gradient(90deg, #8A7238 0%, #A88B45 30%, #C9A360 65%, #F0C070 100%);
+    background-size: calc(100% * 100 / var(--pct, 100)) 100%;
+    background-repeat: no-repeat;
+    height: 100%;
+    border-radius: var(--pildora);
+    transition: width 0.4s ease, background-size 0.4s ease;
+  }
+
+  /* ---------- semana completa ---------- */
+  /* Mismo lenguaje que el cartel de cierre de sesión: degradado, filo dorado
+     y radio grande. Es la versión que SE QUEDA de ese mismo momento — cerrar
+     un día es un cartel que pasa, cerrar la semana queda marcado en la
+     cabecera hasta que empiece la siguiente.
+
+     Dorado y no verde: en esta app el verde dice "hecho" (el badge de día
+     finalizado) y el dorado dice "logro", que es el de la racha. Cerrar la
+     semana es lo segundo. */
+  .logro-semana {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: var(--r-grande);
+    background: linear-gradient(180deg, #2A2111, #1E180C);
+    border: 1px solid var(--dorado);
+  }
+  .logro-semana .ls-icono {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: var(--pildora);
+    background: rgba(216, 166, 87, 0.14);
+    color: var(--dorado);
+  }
+  .logro-semana .ls-icono svg { width: 17px; height: 17px; }
+  .logro-semana .ls-titulo { font-size: 14px; font-weight: 600; color: #F2E3C6; }
+  .logro-semana .ls-detalle {
+    font-size: 11.5px;
+    color: #C9D6E2;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* La entrada se dispara UNA sola vez, en el momento en que el alumno cierra
+     la semana. Si abre la app con la semana ya completa, el cartel ya está
+     ahí y no tiene por qué volver a entrar: el JS agrega .celebra solo en esa
+     transición. Reusa la keyframe tsEntra del cartel de cierre, así los dos
+     momentos se mueven igual. */
+  .logro-semana.celebra { animation: lsEntra 0.44s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+  .logro-semana.celebra .ls-icono   { animation: lsIcono 0.5s var(--curva) 0.12s backwards; }
+  .logro-semana.celebra .ls-titulo  { animation: tsEntra 0.3s var(--curva) 0.18s backwards; }
+  .logro-semana.celebra .ls-detalle { animation: tsEntra 0.3s var(--curva) 0.24s backwards; }
+  @keyframes lsEntra {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes lsIcono {
+    from { opacity: 0; transform: scale(0.4) rotate(-18deg); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* ---------- semana de ciclo ---------- */
+  .card.semana-ciclo { background: var(--ciclo-fondo); border-color: var(--ciclo-borde); }
+  .btn-ciclo.activo {
+    background: var(--ciclo-fondo);
+    border-color: var(--ciclo-borde);
+    color: var(--ciclo-texto);
+  }
+
+  /* ---------- grilla de rutina ---------- */
+  .dia-bloque { margin-bottom: 20px; }
+  .dia-titulo-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .dia-titulo { font-size: 15px; font-weight: 600; color: #DCE6F0; }
+
+  .categoria-titulo {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--texto-medio);
+    background: var(--superficie-3);
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: var(--pildora);
+    margin: 10px 0 8px;
+  }
+
+  .ejercicio-card {
+    border: 1px solid var(--borde);
+    border-radius: var(--r-chico);
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .ejercicio-nombre { font-weight: 600; font-size: 13.5px; color: var(--texto); }
+  .ejercicio-detalle { font-size: 11.5px; color: var(--texto-medio); margin-top: 1px; }
+
+  .serie-fila { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .serie-fila .serie-num {
+    width: 22px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--texto-medio);
+    flex-shrink: 0;
+  }
+    /* 16px es el mínimo que no dispara el zoom automático de iOS al enfocar
+     una casilla. Menos que eso y el iPhone agranda la pantalla solo. */
+  .serie-fila input { text-align: center; padding: 7px 3px; font-size: 16px; }
+
+  @media (max-width: 400px) {
+    .serie-fila { gap: 5px; }
+    .serie-fila input { padding: 7px 2px; }
+  }
+  .serie-fila .estado {
+    width: 16px;
+    flex-shrink: 0;
+    font-size: 13.5px;
+    text-align: center;
+    color: var(--verde);
+  }
+
+  .btn-finalizar-dia { margin-top: 4px; }
+
+  /* ---------- chevron de los plegables ---------- */
+  /* Uno para toda la app: los días de Rutina, las semanas y los días del
+     historial, "Última vez" y la ficha del panel. Que la misma pieza se
+     repita en todas es lo que hace que se lea como una app diseñada y no
+     como pantallas ensambladas. */
+  .chev {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: var(--texto-medio);
+    transition: transform 0.26s var(--curva);
+  }
+  .chev.abierto { transform: rotate(180deg); }
+
+  /* ---------- última vez que hizo el ejercicio ---------- */
+  /* Pastilla y no texto azul suelto: era el único elemento sin forma en una
+     pantalla llena de tarjetas. Y muestra el dato ADELANTE, porque el alumno
+     lo abría solo para leer un número y volver a cerrarlo. */
+  .anterior-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--borde);
+    border-radius: var(--pildora);
+    background: var(--superficie-2);
+    font-size: 11.5px;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  }
+  .anterior-toggle .et {
+    color: var(--texto-medio);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* El número es lo único que el alumno viene a leer: es lo que pesa. */
+  .anterior-toggle .val {
+    color: var(--texto);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .anterior-toggle:active { transform: scale(0.97); }
+
+  .anterior-body {
+    margin-top: 7px;
+    padding: 9px 11px;
+    background: var(--azul-fondo);
+    border-radius: var(--r-chico);
+  }
+  .anterior-body .series-lista { margin-top: 0; }
+  .btn-repetir { margin-top: 9px; }
+
+  /* ---------- aviso de récord y racha ---------- */
+  /* Los carteles flotantes entran y salen POR EL MISMO BORDE DE ABAJO. No se
+     esconden con display:none porque entonces no habría nada que animar:
+     quedan en su lugar, transparentes y sin recibir toques.
+     OJO: el centrado ya usaba translateX(-50%). El transform animado tiene que
+     COMPONER ese -50%, si no el cartel se va al costado de la pantalla. */
+  .toast-record {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 120%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.2s var(--curva), opacity 0.2s ease;
+    max-width: 90%;
+    background: var(--superficie-2);
+    border: 2px solid var(--dorado);
+    color: #F2E3C6;
+    padding: 11px 18px;
+    border-radius: var(--pildora);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.55);
+    /* El z-index va en la regla base y NO en .visible: si viviera solo en
+       .visible, al ocultarse lo perdería de golpe mientras todavía se está
+       animando hacia abajo, y la salida se vería cortada por lo que tenga
+       encima. */
+    z-index: 100;
+  }
+
+  /* Entra en 300 y sale en 200: lento donde el alumno mira, rápido cuando el
+     sistema ya respondió. */
+  .toast-record.visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    transition: transform 0.3s var(--curva), opacity 0.3s ease;
+  }
+
+  @media (max-width: 768px) {
+    .toast-record { bottom: 88px; }
+  }
+
+  /* ---------- historial semanal (acordeón) ---------- */
+  .semana-acordeon {
+    border: 1px solid var(--borde);
+    border-radius: var(--r-medio);
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .semana-acordeon-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    cursor: pointer;
+    /* Una superficie MÁS ALTA que el cuerpo. Antes los dos usaban
+       --superficie y nada decía que el encabezado fuera un encabezado ni que
+       se pudiera tocar. */
+    background: var(--superficie-2);
+    color: var(--texto-medio);
+  }
+  .semana-acordeon-header { transition: background-color 0.18s ease; }
+  .semana-acordeon-header .titulo { font-weight: 600; font-size: 14px; color: var(--texto); }
+  .semana-acordeon-body { display: none; padding: 0 14px 14px; background: var(--superficie); }
+  .semana-acordeon-body.abierto { display: block; }
+
+  /* La misma idea que el día abierto en Rutina, repetida acá: el filo azul
+     marca lo que estás mirando. Va con inset box-shadow y NO con borde, que
+     correría el contenido dos píxeles.
+
+     OJO: acá el inset va sobre los HIJOS, no sobre el acordeón. En Rutina
+     alcanza con ponerlo en la tarjeta porque sus hijos son transparentes,
+     pero el encabezado y el cuerpo de la semana tienen fondo propio y lo
+     taparían. Verificado con elementFromPoint sobre el filo. */
+  .semana-acordeon:has(.semana-acordeon-body.abierto) {
+    border-color: var(--borde-fuerte);
+  }
+  .semana-acordeon:has(.semana-acordeon-body.abierto) .semana-acordeon-header,
+  .semana-acordeon-body.abierto {
+    box-shadow: inset 2px 0 0 var(--azul);
+  }
+  .semana-acordeon:has(.semana-acordeon-body.abierto) .titulo { color: #FFFFFF; }
+  .semana-acordeon:has(.semana-acordeon-body.abierto) .semana-acordeon-header {
+    background: var(--superficie-3);
+  }
+
+  .semana-acordeon.ciclo { border-color: var(--ciclo-borde); }
+  .semana-acordeon.ciclo .semana-acordeon-header { background: var(--ciclo-fondo-2); }
+  .semana-acordeon.ciclo .semana-acordeon-body { background: var(--ciclo-fondo); }
+  .semana-acordeon.ciclo .serie-linea .s-val { color: #F0DCE4; }
+
+  .historial-dia {
+    margin-top: 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--texto);
+  }
+
+  /* ---------- las series de un ejercicio ---------- */
+  /* Era una <table> con banda azul de encabezado y borde en cada celda: se
+     leía como una planilla de cálculo. Ahora son filas con forma propia, sin
+     encabezados —cada número trae su unidad— y la grilla desaparece.
+
+     El fondo es un velo blanco translúcido y no un token fijo: estas filas
+     aparecen sobre --superficie en el registro, sobre --azul-fondo adentro
+     de "Última vez" y sobre el fondo rosado en una semana de ciclo. Un velo
+     se adapta a los tres; un color fijo obligaría a un override por caso. */
+  .series-lista {
+    margin-top: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .serie-linea {
+    display: grid;
+    grid-template-columns: 24px repeat(3, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: var(--r-chico);
+    background: rgba(255, 255, 255, 0.04);
+    font-variant-numeric: tabular-nums;
+  }
+  /* --texto-medio y no --texto-tenue: medido sobre el fondo real de la fila,
+     tenue daba 2.81:1 y el mínimo para texto de este tamaño es 4.5:1. La
+     jerarquía igual se mantiene, porque el número va a 13px y en --texto. */
+  .serie-linea .s-n {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--texto-medio);
+    letter-spacing: 0.04em;
+  }
+  .serie-linea .s-celda {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+  }
+  .serie-linea .s-val { font-size: 13px; font-weight: 600; color: var(--texto); }
+  .serie-linea .s-uni { font-size: 10.5px; font-weight: 500; color: var(--texto-medio); }
+  .serie-linea .s-vacio { font-size: 13px; color: var(--texto-medio); }
+
+  /* ---------- gráfico de progreso ---------- */
+  .grafico-contenedor { position: relative; height: 260px; margin-top: 14px; }
+
+  /* ---------- pantalla Progreso ---------- */
+  /* El <select> nativo es, junto al casillero cuadrado de los ajustes, lo que
+     mas delata "formulario web". Se le saca el cromado del navegador y se le
+     pone el chevron dibujado que ya usan todos los plegables.
+     OJO: va scopeado a .sel-envoltorio y NO a `select` a secas, porque los
+     sidebars del Sheet (Panel*.html) usan la regla global. */
+  .sel-envoltorio { position: relative; }
+  .sel-envoltorio select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 11px 38px 11px 13px;
+    background: var(--superficie-2);
+    border: 1px solid var(--borde);
+    border-radius: var(--r-chico);
+    color: var(--texto);
+    font-family: var(--fuente);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sel-envoltorio .sel-chev {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    display: flex;
+  }
+
+  /* El titular contesta por escrito "¿estoy mejorando?". Antes esa respuesta
+     habia que deducirla mirando la linea del grafico. */
+  .prog-resumen { margin-top: 15px; }
+  .prog-titular { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .prog-actual {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--texto);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .prog-unidad { font-size: 14px; font-weight: 600; color: var(--texto-medio); }
+
+  /* Verde y rojo, no dorado: aca el color no dice "logro" sino SUBIO o BAJO,
+     y para eso hace falta un par. Con dorado no habria como mostrar que el
+     alumno retrocedio, que es lo mas importante de ver. */
+  .prog-delta {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: var(--pildora);
+    background: var(--verde-fondo);
+    color: var(--verde);
+    font-variant-numeric: tabular-nums;
+  }
+  .prog-delta.baja { background: var(--rojo-fondo); color: var(--rojo); }
+  .prog-delta.igual { background: var(--superficie-2); color: var(--texto-medio); }
+
+  .prog-sub { font-size: 12px; color: var(--texto-medio); margin: 7px 0 0; line-height: 1.45; }
+
+  /* ---------- pantalla Mi perfil ---------- */
+  .perfil-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .perfil-nombre { font-size: 16px; font-weight: 600; color: var(--texto); }
+  .perfil-sub { font-size: 12.5px; color: var(--texto-medio); margin-top: 2px; }
+
+  .metricas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+    gap: 10px;
+  }
+  .metrica {
+    background: var(--superficie-2);
+    border-radius: var(--r-chico);
+    padding: 13px 8px;
+    text-align: center;
+  }
+  .metrica .valor {
+    font-size: 21px;
+    font-weight: 600;
+    color: var(--texto);
+    font-variant-numeric: tabular-nums;
+  }
+  .metrica .etiqueta { font-size: 10.5px; color: var(--texto-medio); margin-top: 3px; line-height: 1.3; }
+
+  /* La usa la ficha del alumno en el panel de entrenador, para la linea
+     "15 sesiones seguidas · mejor racha: 17". En Mi perfil ya no: ahi la
+     frase vive adentro de .racha-destacada. Queda tal cual estaba para no
+     cambiarle la cara al panel de rebote — el panel tiene su propia pasada
+     pendiente. */
+  .racha-frase {
+    margin: 14px 0 0;
+    font-size: 12.5px;
+    color: var(--texto-medio);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* La racha es LA cifra de esta pantalla: es la que hace volver al alumno.
+     Antes era una de tres cajas identicas, asi que no destacaba ninguna. Y va
+     con la MISMA escala de niveles que el chip de la cabecera (1-3, 4-7,
+     8-11, 12+): el mismo numero no puede tener dos identidades distintas en
+     la misma app. */
+  .racha-destacada {
+    padding: 16px;
+    border-radius: var(--r-grande);
+    border: 1px solid transparent;
+    margin-bottom: 10px;
+  }
+  /* La llama va EN LINEA con el numero, no al costado del bloque entero: si
+     va al costado queda a la altura de la etiqueta y las dos cosas no se
+     leen como una sola cifra. */
+  .racha-destacada .rd-cifra {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .racha-destacada .rd-llama { width: 30px; height: 30px; flex-shrink: 0; }
+  .racha-destacada .rd-llama .ico-llama { width: 100%; height: 100%; display: block; }
+  .racha-destacada .rd-numero {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .racha-destacada .rd-etiqueta {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 4px;
+    opacity: 0.85;
+  }
+  /* La frase va ADENTRO de la pieza y no suelta abajo: es lo que le dice al
+     alumno que hacer con ese numero, no una nota al pie. */
+  .racha-destacada .rd-frase {
+    font-size: 12px;
+    color: var(--texto-medio);
+    margin: 9px 0 0;
+    line-height: 1.45;
+  }
+
+  .racha-destacada.nivel-1 { background: #2A2620; border-color: #6E5B3C; color: #B29768; }
+  .racha-destacada.nivel-2 { background: #32271A; border-color: #A8854E; color: #D9B274; }
+  .racha-destacada.nivel-3 { background: #3B2D18; border-color: #D0A863; color: #ECC480; }
+  .racha-destacada.nivel-4 {
+    background: linear-gradient(180deg, #4A3718, #2E2411);
+    border-color: #F0C070;
+    color: #FFDFA0;
+    box-shadow: 0 0 12px rgba(240,192,112,0.22);
+  }
+  /* Racha en cero: neutra. Pintarla de dorado seria premiar no haber entrenado. */
+  .racha-destacada.sin-racha {
+    background: var(--superficie-2);
+    border-color: var(--borde);
+    color: var(--texto-medio);
+  }
+
+  .ajuste-texto { font-size: 13.5px; color: var(--texto-medio); margin: 0; line-height: 1.5; }
+  .ajuste-nota { font-size: 11.5px; color: var(--texto-medio); margin: 8px 0 0; line-height: 1.5; }
+
+  /* ---------- ajustes, los tres en una sola tarjeta ---------- */
+  /* Antes eran tres tarjetas con un parrafo cada una y se comian mas de media
+     pantalla. El alumno entra a Mi perfil a ver sus numeros, no a releer como
+     funciona algo que activo una sola vez. Cada fila es un <label>, asi que
+     tocar en cualquier lado de la fila cambia el interruptor. */
+  .ajuste-fila { display: block; padding: 15px 0; cursor: pointer; }
+  .ajuste-fila + .ajuste-fila { border-top: 1px solid var(--borde); }
+  .ajuste-fila:first-of-type { padding-top: 6px; }
+  .ajuste-fila:last-of-type { padding-bottom: 2px; }
+
+  .ajuste-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .ajuste-nombre { font-size: 14px; font-weight: 600; color: var(--texto); }
+  .ajuste-desc {
+    font-size: 12px;
+    color: var(--texto-medio);
+    margin: 5px 0 0;
+    line-height: 1.45;
+  }
+
+  /* Interruptor de verdad en lugar del casillero cuadrado del navegador, que
+     es lo que mas delata "formulario web" en una pantalla de ajustes. Va azul
+     porque el azul en esta app es lo que se toca; el dorado es lo que se gana,
+     y activar un ajuste no es un logro. */
+  .ajuste-fila input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    flex-shrink: 0;
+    position: relative;
+    width: 44px;
+    height: 26px;
+    border-radius: var(--pildora);
+    background: var(--borde);
+    border: 1px solid var(--borde-fuerte);
+    cursor: pointer;
+    transition: background-color 0.22s var(--curva), border-color 0.22s var(--curva);
+  }
+  .ajuste-fila input[type="checkbox"]::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--texto-medio);
+    transition: transform 0.22s var(--curva), background-color 0.22s var(--curva);
+  }
+  .ajuste-fila input[type="checkbox"]:checked {
+    background: var(--azul-fondo);
+    border-color: var(--azul);
+  }
+  .ajuste-fila input[type="checkbox"]:checked::after {
+    transform: translateX(18px);
+    background: var(--azul);
+  }
+
+  /* ---------- dashboard admin ---------- */
+  .admin-alumno-card {
+    border: 1px solid var(--borde);
+    border-radius: var(--r-chico);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: var(--superficie);
+  }
+  .admin-alumno-header { display: flex; justify-content: space-between; align-items: center; }
+  .admin-alumno-nombre { font-weight: 600; font-size: 14px; color: var(--texto); }
+  .admin-alumno-meta { font-size: 11.5px; color: var(--texto-medio); margin-top: 3px; }
+  .admin-progreso-mini {
+    background: var(--borde);
+    border-radius: var(--pildora);
+    height: 6px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .admin-progreso-mini > div { background: var(--azul); height: 100%; border-radius: var(--pildora); }
+    /* ---------- panel de entrenador ---------- */
+  .admin-alumno-card { cursor: pointer; }
+  .admin-alumno-card { transition: transform 0.16s var(--curva), background-color 0.18s ease, border-color 0.18s ease; }
+  .admin-alumno-card:active { transform: scale(0.985); background: var(--superficie-2); }
+
+  .ficha-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .ficha-nombre { font-size: 18px; font-weight: 600; color: var(--texto); }
+
+  .ficha-ejercicio {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--texto);
+    margin: 8px 0 2px;
+  }
+
+  .logro-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--borde);
+  }
+  .logro-item:last-child { border-bottom: none; }
+  .logro-ejercicio { font-size: 13.5px; font-weight: 600; color: var(--texto); }
+  .logro-fecha { font-size: 11.5px; color: var(--texto-medio); margin-top: 2px; }
+  .logro-peso {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--dorado);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+    .series-categorias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .cat-chip {
+    font-size: 11.5px;
+    color: var(--texto-medio);
+    background: var(--superficie-3);
+    padding: 4px 10px;
+    border-radius: var(--pildora);
+  }
+  .cat-chip strong {
+    color: var(--texto);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- días plegables ---------- */
+  .dia-titulo-row {
+    cursor: pointer;
+    user-select: none;
+    margin-bottom: 0;
+    gap: 10px;
+    transition: transform 0.16s var(--curva);
+  }
+  /* La escala va en la fila del título y no en la tarjeta entera: si escalara
+     la tarjeta, al estar abierta se achicaría también todo el contenido. */
+  .dia-titulo-row:active { transform: scale(0.985); }
+  .dia-titulo { flex: 1; min-width: 0; }
+
+  /* Las tarjetas se presentan en vez de aparecer todas de golpe.
+     El fotograma final usa var(--op, 1) y el relleno es `backwards` A
+     PROPÓSITO: si terminara fijando opacity:1 con `both`, esa animación le
+     ganaría al opacity declarado de los días terminados y nunca se apagarían.
+     Ya pasó una vez. */
+  .dia-bloque.entra { animation: diaEntra 0.42s var(--curva) backwards; }
+
+  /* El mismo escalonado para las semanas del registro. Reusa la keyframe de
+     los días: las semanas no definen --op, así que termina en opacidad 1. */
+  .semana-acordeon.entra { animation: diaEntra 0.42s var(--curva) backwards; }
+  @keyframes diaEntra {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: var(--op, 1); transform: none; }
+  }
+
+  /* ---------- jerarquía de los días, sin una línea de JavaScript ----------
+     El estado ya vive en el HTML: cada tarjeta lleva adentro su badge, y la
+     que estás trabajando es la que tiene el cuerpo abierto. Con :has() la
+     tarjeta se estiliza sola a partir de eso, sin que el JS tenga que
+     marcarla. En un navegador viejo que no soporte :has(), estas reglas se
+     ignoran y todo queda como estaba: no rompe nada. */
+
+  /* Un día terminado se HUNDE, no se deshabilita: retrocede por tono y
+     contraste, pero el tilde verde se queda a pleno porque es el premio.
+     Bajarle la opacidad a la tarjeta entera lo apagaba también, y entonces
+     se leía como "esto está inactivo". */
+  .dia-bloque:has(.badge.ok) {
+    --op: 0.92;
+    background: #13191F;
+    border-color: #1C242C;
+    box-shadow: none;
+    opacity: 0.92;
+  }
+  .dia-bloque:has(.badge.ok) .dia-titulo { color: #93A1B0; font-weight: 500; }
+  .dia-bloque:has(.badge.ok) .dia-series { color: #6E7B89; }
+  .dia-bloque:has(.badge.ok) .dia-flecha { color: #5E6A77; }
+
+  /* El día que tenés abierto avanza. El filo va con inset box-shadow y NO
+     con un borde: un borde correría el contenido dos píxeles. */
+  .dia-bloque:has(.dia-cuerpo.abierto) {
+    background: linear-gradient(180deg, var(--superficie-2), var(--superficie));
+    border-color: var(--borde-fuerte);
+    box-shadow: inset 2px 0 0 var(--azul), var(--sombra);
+    opacity: 1;
+  }
+  .dia-bloque:has(.dia-cuerpo.abierto) .dia-titulo { color: #FFFFFF; font-weight: 600; }
+  .dia-bloque:has(.dia-cuerpo.abierto) .dia-series { color: var(--texto-medio); }
+
+  .dia-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .dia-series {
+    font-size: 11.5px;
+    color: var(--texto-medio);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .dia-flecha { font-size: 12.5px; color: var(--texto-medio); }
+
+  .dia-cuerpo { display: none; }
+  .dia-cuerpo.abierto { display: block; padding-top: 12px; }
+
+  /* Aire arriba al abrir un día, para que la cabecera fija no lo tape. */
+  .dia-bloque { scroll-margin-top: 84px; }
+
+  /* ---------- marca de la app ---------- */
+  .marca-app {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .22em;
+    color: #A8B2C2;
+    /* El letter-spacing deja un hueco después de la última letra; este
+       sangrado lo compensa para que la palabra quede realmente centrada. */
+    text-indent: .22em;
+  }
+
+  .marca-app-topbar {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* Deja libre el centro del topbar para la marca, aunque el nombre sea largo. */
+  .topbar-perfil { max-width: 38%; }
+
+  /* ---------- cronómetro de descanso ---------- */
+  /* Solo existe mientras corre: quien no lo usa nunca lo ve. */
+  /* Mismo gesto que el cartel pero más corto: se ve muchas veces por sesión,
+     y a esa frecuencia el movimiento tiene que ser casi imperceptible. */
+  .cronometro {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 120%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.14s var(--curva), opacity 0.14s ease;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-width: 250px;
+    max-width: 92%;
+    padding: 9px 10px 9px 18px;
+    background: var(--superficie-2);
+    border: 1px solid #3A4652;
+    border-radius: var(--pildora);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .cronometro.visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+    transition: transform 0.18s var(--curva), opacity 0.18s ease;
+  }
+
+  .crono-info { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+  .crono-label {
+    font-size: 11.5px;
+    color: var(--texto-medio);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .crono-tiempo {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--texto);
+    font-variant-numeric: tabular-nums;
+  }
+  .crono-botones { display: flex; gap: 7px; flex-shrink: 0; }
+  .crono-btn {
+    transition: transform 0.16s var(--curva), background-color 0.16s ease;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid #3A4652;
+    color: #C9D6E2;
+    font-size: 12.5px;
+    line-height: 1;
+  }
+  .crono-btn:active { transform: scale(0.9); }
+
+  @media (max-width: 768px) {
+    .cronometro { bottom: 88px; }
+  }
+
+  /* El cartel de aviso se corre para no taparse con el cronómetro. */
+  body.con-crono .toast-record { bottom: 86px; }
+  @media (max-width: 768px) {
+    body.con-crono .toast-record { bottom: 150px; }
+  }
+
+  /* ---------- niveles de la racha ---------- */
+  /* Cuanto más larga la racha, más encendido el chip. Todo dentro de la
+     gama dorada: sube la saturación, no cambia el color. */
+  /* Cuando la racha SUBE de escalón, un aro que escala y se desvanece, una
+     sola vez. Va en un ::after con transform y opacity: animar el box-shadow
+     del chip sería caro. Es el momento más emocional de la app y hoy pasa
+     completamente desapercibido. */
+  .racha-chip { position: relative; }
+  .racha-chip::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: var(--pildora);
+    border: 1px solid #F0C070;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .racha-chip.sube::after { animation: rachaPulso 0.55s var(--curva) 1; }
+  @keyframes rachaPulso {
+    from { opacity: 0.9; transform: scale(1); }
+    to   { opacity: 0; transform: scale(1.45); }
+  }
+
+  .racha-chip.nivel-1 { background: #2A2620; border-color: #6E5B3C; color: #B29768; }
+  .racha-chip.nivel-2 { background: #32271A; border-color: #A8854E; color: #D9B274; }
+  .racha-chip.nivel-3 { background: #3B2D18; border-color: #D0A863; color: #ECC480; }
+  .racha-chip.nivel-4 {
+    background: #4A3718;
+    border-color: #F0C070;
+    color: #FFDFA0;
+    box-shadow: 0 0 12px rgba(240,192,112,0.35);
+  }
+  .sidebar-stat.nivel-4 strong { color: #FFDFA0; }
+
+  /* ---------- cartel de cierre de sesión ---------- */
+  /* Este NO es la píldora de siempre: es la tarjeta del prototipo. Tarjeta
+     ancha, degradado ámbar y la racha en su propio renglón. Pasa tres o
+     cuatro veces por semana y es el momento más emocional de la app: se
+     gana el derecho a verse distinto a un aviso cualquiera. */
+  /* La GEOMETRÍA es compartida; el ACENTO dice de qué evento se trata.
+     Antes el cartel de objetivo cumplido usaba la misma clase que el de
+     cierre de sesión, así que salían idénticos: tarjeta ámbar con borde
+     dorado los dos. Si al finalizar un día se cumplía un objetivo, se veían
+     dos tarjetas iguales seguidas y parecía la misma repetida. */
+  .toast-record.toast-tarjeta {
+    width: 84%;
+    max-width: 360px;
+    min-width: 240px;
+    padding: 14px 16px;
+    border-radius: var(--r-grande);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    text-align: left;
+    font-weight: 400;
+  }
+
+  /* Cierre de sesión: ámbar, que es el color de la racha. */
+  .toast-record.toast-sesion {
+    background: linear-gradient(180deg, #2A2111, #1E180C);
+    border: 1px solid var(--dorado);
+  }
+
+  /* Objetivo cumplido: verde, que en toda la app es el color de lo logrado. */
+  .toast-record.toast-hito {
+    background: linear-gradient(180deg, #16301F, #0F2316);
+    border: 1px solid var(--verde);
+  }
+  .toast-hito .ts-titulo { color: #BFE8D0; }
+  .toast-hito .ts-detalle { color: #A9C4B5; }
+
+  .toast-record.toast-tarjeta.visible {
+    transition: transform 0.44s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.3s ease;
+  }
+  /* Los hijos entran escalonados, no todos juntos con la caja. */
+  .toast-tarjeta.visible .ts-titulo  { animation: tsEntra 0.3s var(--curva) 0.08s backwards; }
+  .toast-tarjeta.visible .ts-detalle { animation: tsEntra 0.3s var(--curva) 0.14s backwards; }
+  .toast-tarjeta.visible .ts-racha   { animation: tsEntra 0.3s var(--curva) 0.05s backwards; }
+  @keyframes tsEntra {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .toast-tarjeta .ts-titulo {
+    font-size: 14px;
+    font-weight: 600;
+    color: #F2E3C6;
+  }
+  .toast-tarjeta .ts-detalle {
+    font-size: 11.5px;
+    color: #C9D6E2;
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .toast-tarjeta .ts-barra-fondo {
+    height: 6px;
+    border-radius: var(--pildora);
+    background: rgba(0,0,0,0.45);
+    overflow: hidden;
+    margin-top: 10px;
+  }
+  /* La barra va dorada y no azul: acá el azul no pinta nada, es una
+     celebración, no una acción. */
+  .toast-tarjeta .ts-barra-relleno {
+    height: 100%;
+    width: 100%;
+    border-radius: var(--pildora);
+    background: linear-gradient(90deg, #C9A360, #F0C070);
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 0.7s var(--curva) 0.12s;
+  }
+
+  /* La racha va en su PROPIO renglón, no colgada del detalle. */
+  .toast-tarjeta .ts-racha {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #FFDFA0;
+    font-variant-numeric: tabular-nums;
+  }
+  .toast-tarjeta .ts-racha svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  /* ---------- hitos del entrenador ---------- */
+  /* Un alumno puede tener varios objetivos: van uno abajo del otro en la
+     misma tarjeta, con una línea que los separa. */
+  .hito-item + .hito-item {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--borde);
+  }
+  .hito-encabezado {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hito-ejercicio { font-size: 13.5px; font-weight: 600; color: var(--texto); }
+  .hito-fecha { font-size: 11.5px; color: var(--texto-medio); white-space: nowrap; }
+  .hito-valores {
+    font-size: 12.5px;
+    color: var(--texto-medio);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hito-valores strong { color: var(--texto); font-size: 15px; }
+  .hito-barra-fondo {
+    height: 8px;
+    border-radius: var(--pildora);
+    background: var(--borde);
+    overflow: hidden;
+    margin-top: 9px;
+  }
+  /* Dorada y no azul, por la misma regla que la barra de la semana: el azul
+     es donde estas y que tocas, el dorado es lo que ganaste. Un objetivo en
+     curso es un logro a medio camino. Verde cuando ya esta cumplido. */
+  .hito-barra-relleno {
+    height: 100%;
+    border-radius: var(--pildora);
+    background: linear-gradient(90deg, #C9A360, #F0C070);
+    transition: width 0.4s ease;
+  }
+  .hito-barra-relleno.cumplido { background: var(--verde); }
+
+  /* Los objetivos en la ficha del entrenador: reusan la barrita compacta. */
+  .ficha-hitos { margin-top: 12px; }
+  .ficha-hitos .hito-mini + .hito-mini { margin-top: 7px; }
+
+  /* Versión compacta, dentro de la tarjeta del ejercicio del hito. */
+  .hito-mini {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 7px;
+    padding: 6px 10px 8px;
+    border: 1px solid var(--borde);
+    border-radius: var(--r-chico);
+    font-size: 11.5px;
+    color: var(--texto-medio);
+    font-variant-numeric: tabular-nums;
+  }
+  .hito-mini-barra {
+    height: 5px;
+    border-radius: var(--pildora);
+    background: var(--borde);
+    overflow: hidden;
+  }
+  .hito-mini-barra > div {
+    height: 100%;
+    border-radius: var(--pildora);
+    background: linear-gradient(90deg, #C9A360, #F0C070);
+    transition: width 0.4s ease;
+  }
+  .hito-mini.cumplido .hito-mini-barra > div { background: var(--verde); }
+
+  /* ---------- registro semanal: resumen y días plegables ---------- */
+  .semana-acordeon-header .titulo-bloque { min-width: 0; }
+  .semana-resumen {
+    font-size: 11.5px;
+    color: var(--texto-medio);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.hito { background: #1E3A2C; color: #7FD4A8; }
+
+  .hist-dia {
+    border: 1px solid var(--borde);
+    border-radius: var(--r-chico);
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .hist-dia-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    cursor: pointer;
+    user-select: none;
+    background: var(--superficie-2);
+  }
+  /* El día no compite por tamaño con el título de la semana: es OTRA COSA.
+     Etiqueta chica en mayúsculas con interletrado, que se lee un nivel más
+     abajo. Antes eran 12.5px contra 14px, los dos blancos y en negrita, y se
+     leían iguales. */
+  .hist-dia-nombre {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--texto-medio);
+  }
+  .hist-dia:has(.hist-dia-cuerpo.abierto) .hist-dia-nombre { color: var(--texto); }
+  .hist-dia-meta {
+    font-size: 11.5px;
+    color: var(--texto-medio);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .hist-dia-cuerpo { display: none; padding: 0 11px 11px; }
+  .hist-dia-cuerpo.abierto { display: block; }
+
+  .hito-mini.cumplido {
+    border-color: #2E5C46;
+    color: var(--verde);
+  }
+
+  .hito-logrado {
+    margin: 4px 0 2px;
+    padding: 5px 10px;
+    border-radius: var(--r-chico);
+    background: #1E3A2C;
+    color: #7FD4A8;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hito-valores .badge { margin-left: 8px; vertical-align: 2px; }
+
+  /* ---------- llama de la racha ---------- */
+  .ico-llama {
+    width: 1.2em;
+    height: 1.2em;
+    vertical-align: -0.24em;
+  }
+
+  /* En el menú lateral, el número y la llama siguen el escalón de la racha. */
+  .sidebar-stat.nivel-1 strong, .sidebar-stat.nivel-1 .ico-llama { color: #B29768; }
+  .sidebar-stat.nivel-2 strong, .sidebar-stat.nivel-2 .ico-llama { color: #D9B274; }
+  .sidebar-stat.nivel-3 strong, .sidebar-stat.nivel-3 .ico-llama { color: #ECC480; }
+  .sidebar-stat.nivel-4 strong, .sidebar-stat.nivel-4 .ico-llama { color: #FFDFA0; }
+
+  /* ---------- aviso de novedades ---------- */
+  .modal-fondo {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(8, 11, 15, 0.78);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .modal-fondo.visible { opacity: 1; pointer-events: auto; }
+  .modal-caja {
+    width: 100%;
+    max-width: 420px;
+    max-height: 82vh;
+    overflow-y: auto;
+    padding: 20px;
+    background: var(--superficie);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--r-medio);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    /* Un modal NO se ancla a un disparador: escala desde su propio centro. */
+    transform: scale(0.96);
+    opacity: 0;
+    transition: transform 0.22s var(--curva), opacity 0.22s ease;
+  }
+  .modal-fondo.visible .modal-caja { transform: scale(1); opacity: 1; }
+  .modal-titulo {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--texto);
+    margin-bottom: 12px;
+  }
+  .novedad-item { padding: 11px 0; border-bottom: 1px solid var(--borde); }
+  .novedad-item:last-child { border-bottom: none; }
+  .novedad-titulo { font-size: 13.5px; font-weight: 600; color: var(--texto); }
+  .novedad-detalle {
+    font-size: 12.5px;
+    color: var(--texto-medio);
+    margin-top: 3px;
+    line-height: 1.5;
+  }
+  .modal-caja .btn-primario { margin-top: 16px; }
+
+  /* Punto dorado en la sección del menú que tiene algo nuevo. */
+  .nav-item.con-novedad::after {
+    content: '';
+    display: inline-block;
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--dorado);
+  }
+
+  /* ---------- tarjeta plegable (récords de la ficha) ---------- */
+  .card-plegable > h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .card-plegable .cuerpo-plegable { display: none; }
+  .card-plegable .cuerpo-plegable.abierto { display: block; margin-top: 10px; }
+
+  /* ---------- ciclos de entrenamiento ---------- */
+  .badge.descarga { background: #2A3340; color: #9DB4CE; }
+
+  .ciclo-separador {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 20px 0 9px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--borde);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--texto-medio);
+  }
+  .ciclo-separador span {
+    flex-shrink: 0;
+    font-size: 11.5px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- hover: solo donde hay un mouse de verdad ----------
+     En una pantalla táctil el hover se queda PEGADO después de tocar, así que
+     un botón queda iluminado sin motivo hasta que tocás otra cosa. Estos
+     estados estaban sueltos por todo el archivo; acá quedan agrupados y
+     encerrados para que en el celular directamente no existan. */
+  @media (hover: hover) and (pointer: fine) {
+    .nav-item:hover { background: var(--superficie-2); color: var(--texto); }
+    .btn-secundario:hover { background: #2E3A47; }
+    .anterior-toggle:hover { background: var(--superficie-3); border-color: var(--borde-fuerte); }
+    .semana-acordeon-header:hover { background: var(--superficie-2); }
+    .semana-acordeon.ciclo .semana-acordeon-header:hover { background: #3D2733; }
+    .admin-alumno-card:hover { border-color: var(--borde-fuerte); background: var(--superficie-2); }
+    .crono-btn:hover { background: var(--borde); }
+  }
+
+  /* ---------- movimiento reducido ----------
+     Quien lo tenga activado en el teléfono no debería recibir CERO animación:
+     se le sacan los desplazamientos y las escalas, que son los que marean, y
+     se le dejan los cambios de color, que ayudan a entender qué pasó. */
+  @media (prefers-reduced-motion: reduce) {
+    /* Reducido no es cero: se sacan los desplazamientos y las escalas, que son
+       los que marean, y se dejan las opacidades, que ayudan a entender. */
+    .toast-record, .toast-record.visible,
+    .cronometro, .cronometro.visible,
+    .modal-caja { transition-property: opacity; }
+    .toast-record, .toast-record.visible,
+    .cronometro, .cronometro.visible { transform: translate(-50%, 0); }
+    .modal-caja { transform: none; }
+    .dia-bloque.entra,
+    .semana-acordeon.entra,
+    .logro-semana.celebra,
+    .logro-semana.celebra .ls-icono,
+    .logro-semana.celebra .ls-titulo,
+    .logro-semana.celebra .ls-detalle,
+    .toast-tarjeta.visible .ts-titulo,
+    .toast-tarjeta.visible .ts-detalle,
+    .racha-chip.sube::after { animation: none; }
+
+    button, .nav-item, .dia-titulo-row, .crono-btn, .admin-alumno-card {
+      transition-property: background-color, border-color, color;
+    }
+    button:active,
+    .nav-item:active,
+    .dia-titulo-row:active,
+    .crono-btn:active,
+    .admin-alumno-card:active { transform: none; }
+  }
+</style>
+<style>
+  body { padding: 14px; margin: 0; }
+  h4.sep {
+    color: #8B98A5; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    margin: 24px 0 7px; font-weight: 700;
+  }
+  p.nota { color: #8B98A5; font-size: 12px; line-height: 1.5; margin: 0 0 10px; }
+
+  .ejercicio-card.cardio { border-left: 2px solid #6FCF97; }
+
+  /* ---------- la rueda ---------- */
+  /* El navegador hace todo: scroll-snap le da la inercia y el clavado en cada
+     número. En iOS queda con el mismo tacto que la rueda nativa del Timer. */
+  .rueda-fila { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .rueda-caja { position: relative; flex: 1; }
+
+  .rueda {
+    height: 108px;              /* 3 opciones de 36px */
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-radius: var(--r-chico);
+    background: var(--superficie-2);
+    border: 1px solid var(--borde);
+  }
+  .rueda::-webkit-scrollbar { display: none; }
+
+  /* El relleno de arriba y abajo es lo que permite que la PRIMERA y la ÚLTIMA
+     opción puedan quedar centradas. Sin esto, el 0 nunca llega al medio. */
+  .rueda-pista { padding: 36px 0; }
+
+  .rueda-op {
+    height: 36px;
+    scroll-snap-align: center;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600;
+    color: var(--texto-tenue);
+    font-variant-numeric: tabular-nums;
+    transition: color .15s ease, transform .15s ease;
+  }
+  .rueda-op.sel { color: var(--texto); font-size: 22px; transform: scale(1.04); }
+
+  /* La banda del medio marca cuál es el elegido. No recibe toques. */
+  .rueda-banda {
+    position: absolute; left: 0; right: 0; top: 36px; height: 36px;
+    border-top: 1px solid var(--borde-fuerte);
+    border-bottom: 1px solid var(--borde-fuerte);
+    background: rgba(255,255,255,0.03);
+    pointer-events: none; border-radius: 3px;
+  }
+  .rueda-unidad {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    font-size: 11px; font-weight: 600; color: var(--texto-medio);
+    pointer-events: none;
+  }
+  .rueda-etiqueta {
+    font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--texto-medio); margin-bottom: 5px; display: block;
+  }
+
+  /* ---------- el esfuerzo, con un toque ---------- */
+  .esf-fila { display: flex; gap: 5px; margin-top: 12px; }
+  .esf-op {
+    flex: 1; height: 38px; border-radius: var(--r-chico);
+    background: var(--superficie-2); border: 1px solid var(--borde);
+    color: var(--texto-medio); font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none;
+    font-variant-numeric: tabular-nums;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .esf-op.sel { background: var(--azul-fondo); border-color: var(--azul); color: var(--azul-claro); }
+
+  .leido { margin-top: 12px; font-size: 12px; color: var(--texto-medio); }
+  .leido strong { color: var(--texto); font-variant-numeric: tabular-nums; }
+</style>
+</head><body>
+
+<h4 class="sep">Opción A — minutos con rueda, km a teclado, esfuerzo de un toque</h4>
+<p class="nota">Deslizá la rueda de minutos con el dedo. El km queda a teclado porque es el campo opcional y lleva decimales.</p>
+<div class="card dia-bloque">
+  <div class="dia-titulo-row"><div class="dia-titulo">Día 2 - Cardio</div>
+  <div class="dia-meta"><span class="badge pendiente">Pendiente</span></div></div>
+  <div class="dia-cuerpo abierto">
+    <div class="categoria-titulo">CARDIO</div>
+    <div class="ejercicio-card cardio">
+      <div class="ejercicio-nombre">Cinta</div>
+      <div class="ejercicio-detalle">20 minutos · trote suave</div>
+
+      <div class="rueda-fila">
+        <div class="rueda-caja">
+          <span class="rueda-etiqueta">Minutos</span>
+          <div class="rueda" id="ruedaA" data-desde="0" data-hasta="120" data-paso="5" data-valor="20"></div>
+          <div class="rueda-banda" style="top:57px"></div>
+          <span class="rueda-unidad" style="top:calc(50% + 10px)">min</span>
+        </div>
+        <div style="flex:1">
+          <span class="rueda-etiqueta">Distancia</span>
+          <input type="number" class="input-peso" placeholder="km" step="0.1" inputmode="decimal" style="height:108px;font-size:22px">
+        </div>
+      </div>
+
+      <span class="rueda-etiqueta" style="margin-top:14px">Esfuerzo</span>
+      <div class="esf-fila" id="esfA"></div>
+      <div class="leido" id="leidoA"></div>
+    </div>
+  </div>
+</div>
+
+<h4 class="sep">Opción B — minutos y km, los dos con rueda</h4>
+<p class="nota">El km necesita dos ruedas: la de la izquierda es el entero y la de la derecha el decimal, igual que el Timer separa minutos de segundos.</p>
+<div class="card dia-bloque">
+  <div class="dia-titulo-row"><div class="dia-titulo">Día 2 - Cardio</div>
+  <div class="dia-meta"><span class="badge pendiente">Pendiente</span></div></div>
+  <div class="dia-cuerpo abierto">
+    <div class="categoria-titulo">CARDIO</div>
+    <div class="ejercicio-card cardio">
+      <div class="ejercicio-nombre">Cinta</div>
+      <div class="ejercicio-detalle">20 minutos · trote suave</div>
+
+      <div class="rueda-fila">
+        <div class="rueda-caja">
+          <span class="rueda-etiqueta">Minutos</span>
+          <div class="rueda" id="ruedaB" data-desde="0" data-hasta="120" data-paso="5" data-valor="20"></div>
+          <div class="rueda-banda" style="top:57px"></div>
+        </div>
+        <div class="rueda-caja">
+          <span class="rueda-etiqueta">Km</span>
+          <div class="rueda" id="ruedaKm" data-desde="0" data-hasta="42" data-paso="1" data-valor="3"></div>
+          <div class="rueda-banda" style="top:57px"></div>
+        </div>
+        <div class="rueda-caja" style="max-width:74px">
+          <span class="rueda-etiqueta">&nbsp;</span>
+          <div class="rueda" id="ruedaDec" data-desde="0" data-hasta="9" data-paso="1" data-valor="5" data-prefijo=","></div>
+          <div class="rueda-banda" style="top:57px"></div>
+        </div>
+      </div>
+
+      <span class="rueda-etiqueta" style="margin-top:14px">Esfuerzo</span>
+      <div class="esf-fila" id="esfB"></div>
+      <div class="leido" id="leidoB"></div>
+    </div>
+  </div>
+</div>
+
+<h4 class="sep">Opción C — como está hoy, todo a teclado</h4>
+<p class="nota">Para comparar el tacto. Tocá un campo y mirá cuánto de la pantalla te tapa el teclado.</p>
+<div class="card dia-bloque">
+  <div class="dia-titulo-row"><div class="dia-titulo">Día 2 - Cardio</div>
+  <div class="dia-meta"><span class="badge pendiente">Pendiente</span></div></div>
+  <div class="dia-cuerpo abierto">
+    <div class="categoria-titulo">CARDIO</div>
+    <div class="ejercicio-card cardio">
+      <div class="ejercicio-nombre">Cinta</div>
+      <div class="ejercicio-detalle">20 minutos · trote suave</div>
+      <div class="serie-fila"><div class="serie-num">·</div>
+        <input type="number" class="input-peso" placeholder="min" inputmode="numeric">
+        <input type="number" class="input-reps" placeholder="km" inputmode="decimal">
+        <input type="number" class="input-rpe" placeholder="esf" inputmode="numeric">
+        <div class="estado"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var ALTO = 36;
+
+function armarRueda(el) {
+  var desde = +el.dataset.desde, hasta = +el.dataset.hasta, paso = +el.dataset.paso;
+  var prefijo = el.dataset.prefijo || '';
+  var pista = document.createElement('div');
+  pista.className = 'rueda-pista';
+
+  for (var v = desde; v <= hasta; v += paso) {
+    var op = document.createElement('div');
+    op.className = 'rueda-op';
+    op.textContent = prefijo + v;
+    op.dataset.valor = v;
+    pista.appendChild(op);
+  }
+  el.appendChild(pista);
+
+  function indice() { return Math.round(el.scrollTop / ALTO); }
+
+  function marcar() {
+    var i = indice();
+    var ops = pista.children;
+    for (var k = 0; k < ops.length; k++) ops[k].classList.toggle('sel', k === i);
+    el.dispatchEvent(new CustomEvent('elegido', { detail: { valor: +(ops[i] || {}).dataset?.valor } }));
+  }
+
+  // Posición inicial, sin animación.
+  var inicial = Math.round(((+el.dataset.valor) - desde) / paso);
+  el.scrollTop = inicial * ALTO;
+  marcar();
+
+  var t;
+  el.addEventListener('scroll', function () {
+    clearTimeout(t);
+    t = setTimeout(marcar, 60);
+  });
+
+  el.valorElegido = function () {
+    var ops = pista.children;
+    var o = ops[indice()];
+    return o ? +o.dataset.valor : null;
+  };
+}
+
+function armarEsfuerzo(cont, alElegir) {
+  for (var n = 1; n <= 10; n++) {
+    var b = document.createElement('div');
+    b.className = 'esf-op';
+    b.textContent = n;
+    b.dataset.valor = n;
+    b.addEventListener('click', function () {
+      var hijos = cont.children;
+      for (var k = 0; k < hijos.length; k++) hijos[k].classList.remove('sel');
+      this.classList.add('sel');
+      alElegir(+this.dataset.valor);
+    });
+    cont.appendChild(b);
+  }
+}
+
+['ruedaA','ruedaB','ruedaKm','ruedaDec'].forEach(function (id) {
+  var el = document.getElementById(id);
+  if (el) armarRueda(el);
+});
+
+var esfA = 0, esfB = 0;
+function pintarA() {
+  document.getElementById('leidoA').innerHTML =
+    'Se guardaría: <strong>' + document.getElementById('ruedaA').valorElegido() + ' min</strong>' +
+    (esfA ? ' · esfuerzo <strong>' + esfA + '</strong>' : '');
+}
+function pintarB() {
+  var km = document.getElementById('ruedaKm').valorElegido() + ',' + document.getElementById('ruedaDec').valorElegido();
+  document.getElementById('leidoB').innerHTML =
+    'Se guardaría: <strong>' + document.getElementById('ruedaB').valorElegido() + ' min</strong>' +
+    ' · <strong>' + km + ' km</strong>' + (esfB ? ' · esfuerzo <strong>' + esfB + '</strong>' : '');
+}
+armarEsfuerzo(document.getElementById('esfA'), function (v) { esfA = v; pintarA(); });
+armarEsfuerzo(document.getElementById('esfB'), function (v) { esfB = v; pintarB(); });
+['ruedaA'].forEach(function (id) { document.getElementById(id).addEventListener('elegido', pintarA); });
+['ruedaB','ruedaKm','ruedaDec'].forEach(function (id) { document.getElementById(id).addEventListener('elegido', pintarB); });
+pintarA(); pintarB();
+</script>
+</body></html>
